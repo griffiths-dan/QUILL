@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>Quill.App</RootNamespace>
+    <AssemblyName>Quill</AssemblyName>
+    <ApplicationIcon>Assets\quill.ico</ApplicationIcon>
+    <Version>0.4.2</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.2" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Quill.Core\Quill.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\quill-256.png" />
+    <!-- The Help book's text, built into the exe so a single-file install cannot lose it -->
+    <EmbeddedResource Include="..\docs\quill_help.md" LogicalName="quill_help.md" />
+  </ItemGroup>
+
+</Project>

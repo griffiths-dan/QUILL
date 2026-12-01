@@ -1,0 +1,34 @@
+<Window x:Class="Quill.App.Views.QuillDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" ResizeMode="NoResize" SizeToContent="WidthAndHeight"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource PanelBrush}"
+        BorderBrush="{StaticResource OutlineBrush}" BorderThickness="1"
+        FontFamily="Segoe UI" FontSize="13">
+    <Grid MaxWidth="560">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Title bar (drags the window, per the house dialog signature) -->
+        <!-- No maize frame and no maize title since 2026-12-01: the one maize thing in a dialog is its OK button. -->
+        <Border Grid.Row="0" Background="Transparent" Padding="20,16,20,4"
+                MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+            <TextBlock x:Name="TitleText" FontWeight="SemiBold" FontSize="16"
+                       Foreground="{StaticResource TextBrush}"/>
+        </Border>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" MaxHeight="520">
+            <ContentPresenter x:Name="Body" Margin="20,10,20,18"/>
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="20,0,20,18">
+            <Button x:Name="CancelButton" Style="{StaticResource SecondaryButton}" MinWidth="90"
+                    IsDefault="True" IsCancel="True" Click="Cancel_Click"/>
+            <Button x:Name="OkButton" MinWidth="90" Margin="10,0,0,0" Click="Ok_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

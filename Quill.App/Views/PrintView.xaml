@@ -1,0 +1,301 @@
+<UserControl x:Class="Quill.App.Views.PrintView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Quill.App.Views">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="400"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- LEFT: Template · Fields (hugs content) · flexible space · Preview · Print.
+             Top and bottom edges align with the preview panel on the right. -->
+        <Grid Grid.Column="0" Margin="0,0,16,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Style="{StaticResource Panel}" Padding="12">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Header}" Text="TEMPLATE"/>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Manage…" Style="{StaticResource SecondaryButton}"
+                                Margin="8,0,0,0" Command="{Binding ManageTemplatesCommand}"
+                                ToolTip="Open the Template Designer (Ctrl+T)"/>
+                        <ComboBox ItemsSource="{Binding Templates}" SelectedItem="{Binding SelectedTemplate}"
+                                  ItemTemplate="{StaticResource TemplateItem}"
+                                  ItemContainerStyle="{StaticResource TemplateComboItem}"/>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Fields panel hugs its inputs; leftover space stays below it -->
+            <Border Grid.Row="1" Style="{StaticResource Panel}" Padding="12" Margin="0,12,0,0"
+                    VerticalAlignment="Top">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel KeyboardNavigation.TabNavigation="Local">
+                        <TextBlock Style="{StaticResource Header}" Text="FIELDS"/>
+                        <ItemsControl ItemsSource="{Binding Inputs}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,4">
+                                        <!-- The caption and the box outline say where a text field stands (the
+                                             user, 2026-10-14): red = empty, orange = the template's default text
+                                             nobody has visited, green = clicked or tabbed into. The typed text
+                                             keeps its normal colour. Date and counter inputs are State None and
+                                             keep the muted caption. Colour only; Send asks before queuing red or
+                                             orange fields. -->
+                                        <TextBlock Text="{Binding Label}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding State}" Value="Empty">
+                                                            <Setter Property="Foreground" Value="{StaticResource DangerTextBrush}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding State}" Value="Default">
+                                                            <Setter Property="Foreground" Value="{StaticResource WarningBrush}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding State}" Value="Confirmed">
+                                                            <Setter Property="Foreground" Value="{StaticResource SuccessBrush}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+
+                                        <!-- Free text -->
+                                        <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                                                 KeyDown="Input_KeyDown" GotKeyboardFocus="Input_GotKeyboardFocus"
+                                                 Visibility="{Binding IsText, Converter={x:Static views:Converters.BoolToVisibility}}">
+                                            <TextBox.Style>
+                                                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                    <Setter Property="BorderThickness" Value="1.5"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding State}" Value="Empty">
+                                                            <Setter Property="BorderBrush" Value="{StaticResource DangerTextBrush}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding State}" Value="Default">
+                                                            <Setter Property="BorderBrush" Value="{StaticResource WarningBrush}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding State}" Value="Confirmed">
+                                                            <Setter Property="BorderBrush" Value="{StaticResource SuccessBrush}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
+
+                                        <!-- Date with popup calendar -->
+                                        <DatePicker SelectedDate="{Binding Date}" KeyDown="Input_KeyDown"
+                                                    Visibility="{Binding IsDate, Converter={x:Static views:Converters.BoolToVisibility}}"/>
+
+                                        <!-- Slide Number: Start / End / Range (linked) -->
+                                        <Grid Visibility="{Binding IsNumber, Converter={x:Static views:Converters.BoolToVisibility}}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="10"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="10"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="START" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,2"/>
+                                            <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal">
+                                                <TextBox Width="48" Style="{StaticResource NumericBox}"
+                                                         Text="{Binding Start, UpdateSourceTrigger=LostFocus}" KeyDown="Input_KeyDown"
+                                                         ToolTip="Applies when you leave the box or press Enter"/>
+                                                <StackPanel Margin="3,0,0,0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button Content="▼" Style="{StaticResource SpinButton}" FontSize="10" Command="{Binding StartDownCommand}"/>
+                                                    <Button Content="▲" Style="{StaticResource SpinButton}" FontSize="10" Margin="4,0,0,0" Command="{Binding StartUpCommand}"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <TextBlock Grid.Row="0" Grid.Column="2" Text="END" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,2"/>
+                                            <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal">
+                                                <TextBox Width="48" Style="{StaticResource NumericBox}"
+                                                         Text="{Binding End, UpdateSourceTrigger=LostFocus}" KeyDown="Input_KeyDown"
+                                                         ToolTip="Applies when you leave the box or press Enter"/>
+                                                <StackPanel Margin="3,0,0,0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button Content="▼" Style="{StaticResource SpinButton}" FontSize="10" Command="{Binding EndDownCommand}"/>
+                                                    <Button Content="▲" Style="{StaticResource SpinButton}" FontSize="10" Margin="4,0,0,0" Command="{Binding EndUpCommand}"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <TextBlock Grid.Row="0" Grid.Column="4" Text="COUNT" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,2"/>
+                                            <StackPanel Grid.Row="1" Grid.Column="4" Orientation="Horizontal">
+                                                <TextBox Width="48" Style="{StaticResource NumericBox}"
+                                                         Text="{Binding Range, UpdateSourceTrigger=LostFocus}" KeyDown="Input_KeyDown"
+                                                         ToolTip="Applies when you leave the box or press Enter"/>
+                                                <StackPanel Margin="3,0,0,0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button Content="▼" Style="{StaticResource SpinButton}" FontSize="10" Command="{Binding RangeDownCommand}"/>
+                                                    <Button Content="▲" Style="{StaticResource SpinButton}" FontSize="10" Margin="4,0,0,0" Command="{Binding RangeUpCommand}"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <!-- Slide Letter: Start / End letters + Range (linked, A…Z, no wrap) -->
+                                        <Grid Visibility="{Binding IsLetter, Converter={x:Static views:Converters.BoolToVisibility}}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="10"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="10"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="START" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,2"/>
+                                            <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal">
+                                                <TextBox Width="48" Style="{StaticResource NumericBox}" CharacterCasing="Upper" MaxLength="1"
+                                                         Text="{Binding StartLetter, UpdateSourceTrigger=PropertyChanged}" KeyDown="Input_KeyDown"/>
+                                                <StackPanel Margin="3,0,0,0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button Content="▼" Style="{StaticResource SpinButton}" FontSize="10" Command="{Binding StartDownCommand}"/>
+                                                    <Button Content="▲" Style="{StaticResource SpinButton}" FontSize="10" Margin="4,0,0,0" Command="{Binding StartUpCommand}"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <TextBlock Grid.Row="0" Grid.Column="2" Text="END" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,2"/>
+                                            <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal">
+                                                <TextBox Width="48" Style="{StaticResource NumericBox}" CharacterCasing="Upper" MaxLength="1"
+                                                         Text="{Binding EndLetter, UpdateSourceTrigger=PropertyChanged}" KeyDown="Input_KeyDown"/>
+                                                <StackPanel Margin="3,0,0,0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button Content="▼" Style="{StaticResource SpinButton}" FontSize="10" Command="{Binding EndDownCommand}"/>
+                                                    <Button Content="▲" Style="{StaticResource SpinButton}" FontSize="10" Margin="4,0,0,0" Command="{Binding EndUpCommand}"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <TextBlock Grid.Row="0" Grid.Column="4" Text="COUNT" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,2"/>
+                                            <StackPanel Grid.Row="1" Grid.Column="4" Orientation="Horizontal">
+                                                <TextBox Width="48" Style="{StaticResource NumericBox}"
+                                                         Text="{Binding Range, UpdateSourceTrigger=PropertyChanged}" KeyDown="Input_KeyDown"/>
+                                                <StackPanel Margin="3,0,0,0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button Content="▼" Style="{StaticResource SpinButton}" FontSize="10" Command="{Binding RangeDownCommand}"/>
+                                                    <Button Content="▲" Style="{StaticResource SpinButton}" FontSize="10" Margin="4,0,0,0" Command="{Binding RangeUpCommand}"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- Nothing but the inputs here. The missing-field and large-batch banners were
+                             dropped 2026-10-14, and the red line for a batch that cannot be built went
+                             to the status bar 2026-12-01 (the user: one place for messages). -->
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <!-- PREVIEW & SEND: order/density controls plus the send-to-queue button -->
+            <Border Grid.Row="2" Style="{StaticResource Panel}" Padding="12" Margin="0,12,0,0">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Header}" Text="PREVIEW &amp; SEND"/>
+                    <!-- The two order buttons read as readouts (review 2026-11-15); the caption says they are buttons -->
+                    <TextBlock Style="{StaticResource Caption}" Text="PRINT ORDER (CLICK TO REVERSE)"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="{Binding SortSlidesText}" Style="{StaticResource SecondaryButton}" Padding="10,6"
+                                Command="{Binding ToggleSortSlidesCommand}"
+                                Visibility="{Binding HasNumberCounter, Converter={x:Static views:Converters.BoolToVisibility}}"
+                                ToolTip="Toggle slide number print order"/>
+                        <Button Content="{Binding SortSetsText}" Style="{StaticResource SecondaryButton}" Padding="10,6" Margin="8,0,0,0"
+                                Command="{Binding ToggleSortSetsCommand}"
+                                Visibility="{Binding HasLetterCounter, Converter={x:Static views:Converters.BoolToVisibility}}"
+                                ToolTip="Toggle letter print order within sets"/>
+                        <TextBlock Text="SIZE" FontSize="10" Foreground="{StaticResource MutedBrush}"
+                                   VerticalAlignment="Center" Margin="14,0,6,0"
+                                   ToolTip="Thumbnails per row — lower is larger"/>
+                        <TextBox Width="40" Style="{StaticResource NumericBox}"
+                                 Text="{Binding PreviewPerRow, UpdateSourceTrigger=LostFocus}"
+                                 ToolTip="Thumbnails per row (2–12) — lower is larger; applies when you leave the box"/>
+                        <StackPanel Margin="4,0,0,0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="▼" Style="{StaticResource SpinButton}" FontSize="10" Command="{Binding PerRowDownCommand}"/>
+                            <Button Content="▲" Style="{StaticResource SpinButton}" FontSize="10" Margin="4,0,0,0" Command="{Binding PerRowUpCommand}"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <Button x:Name="SendButton" Content="{Binding SendText}" Margin="0,10,0,0"
+                            Command="{Binding SendToQueueCommand}"
+                            ToolTip="Send every green-checked slide to the Print Queue, in the current sort order"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+
+        <!-- RIGHT: the preview fills the whole side, aligned with the left column -->
+        <Border Grid.Column="1" Style="{StaticResource Panel}" Padding="8">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding PreviewTiles}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="{Binding PreviewPerRow}"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <!-- Clicking anywhere on the tile toggles include/exclude -->
+                                <Border Style="{StaticResource Tile}"
+                                        Cursor="Hand" ToolTip="{Binding FullText}"
+                                        MouseLeftButtonUp="Tile_MouseLeftButtonUp">
+                                    <StackPanel>
+                                        <!-- Nothing overlays the label image; status lives in the row below -->
+                                        <Image Source="{Binding Image}" Stretch="Uniform"
+                                               RenderOptions.BitmapScalingMode="HighQuality">
+                                            <Image.Style>
+                                                <Style TargetType="Image">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsRemoved}" Value="True">
+                                                            <Setter Property="Opacity" Value="0.3"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Image.Style>
+                                        </Image>
+                                        <Grid Margin="0,4,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="24"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="⚠" Foreground="{StaticResource WarningBrush}"
+                                                       HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                       ToolTip="Text is wider than its box — it prints at full size and may crowd a neighboring field or the label edge"
+                                                       Visibility="{Binding Overflowed, Converter={x:Static views:Converters.BoolToVisibility}}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding CounterText}" Style="{StaticResource Mono}"
+                                                       FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            <!-- State badge: green ✓ = included, red ✕ = excluded; click flips -->
+                                            <Button Grid.Column="2" Width="24" Height="24" FontSize="12" Padding="0"
+                                                    Command="{Binding DataContext.ToggleRemoveTileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource SpinButton}">
+                                                        <Setter Property="Content" Value="✓"/>
+                                                        <Setter Property="Background" Value="{StaticResource SuccessBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{StaticResource SuccessBrush}"/>
+                                                        <!-- Navy on green 7.9:1; white on green was 1.9:1. White stays on red (4.8:1). -->
+                                                        <Setter Property="Foreground" Value="{StaticResource NavyTextBrush}"/>
+                                                        <Setter Property="FontWeight" Value="Bold"/>
+                                                        <Setter Property="ToolTip" Value="Included — click to exclude from printing"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsRemoved}" Value="True">
+                                                                <Setter Property="Content" Value="✕"/>
+                                                                <Setter Property="Background" Value="{StaticResource DangerBrush}"/>
+                                                                <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}"/>
+                                                                <Setter Property="Foreground" Value="{StaticResource OnDangerBrush}"/>
+                                                                <Setter Property="ToolTip" Value="Excluded — click to include in printing"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

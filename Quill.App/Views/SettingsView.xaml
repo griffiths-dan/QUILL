@@ -1,0 +1,90 @@
+<UserControl x:Class="Quill.App.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Quill.App.Views"
+             PreviewKeyDown="View_PreviewKeyDown">
+    <!-- No Save button (2026-10-12): every box saves itself when it loses focus or on Enter,
+         every list on pick. "Settings saved." and any rejected value go to the window's
+         status bar (2026-10-14); this tab has no status line of its own. -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <!-- A fixed 720: the column used to get its width from the folder panel's long text, and
+             shrank to half when that panel was removed (2026-12-01). -->
+        <StackPanel Width="720" HorizontalAlignment="Left">
+            <!-- No QUILL FOLDER panel (the user, 2026-12-01): a path nobody can change does not
+                 belong among the settings. The data still sits beside Quill.exe, the same for
+                 every Windows login; the top bar shows the folder's name, the full path as its tooltip. -->
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Header}" Text="APP VERSION"/>
+                    <TextBlock Text="{Binding AppVersionText}" FontSize="16" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextBrush}"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Panel}" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Header}" Text="PRINTER"/>
+                    <TextBlock Style="{StaticResource Caption}" Text="WINDOWS PRINTER (THE PYRAMID INNOVATION DRIVER'S QUEUE)"/>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Refresh" Style="{StaticResource SecondaryButton}"
+                                Margin="8,0,0,0" Command="{Binding RefreshPrintersCommand}"
+                                ToolTip="Reads the Windows printer list again"/>
+                        <ComboBox ItemsSource="{Binding Printers}" SelectedItem="{Binding PrinterName}" IsEditable="False"/>
+                    </DockPanel>
+                    <DockPanel Margin="0,10,0,0">
+                        <Button DockPanel.Dock="Left" Content="Print Test Slide" Style="{StaticResource SecondaryButton}"
+                                Command="{Binding TestPrintCommand}"
+                                ToolTip="Sends one QUILL TEST slide to the printer chosen above"/>
+                        <Button DockPanel.Dock="Left" Content="Print Calibration Slide" Style="{StaticResource SecondaryButton}"
+                                Margin="8,0,0,0" Command="{Binding PrintCalibrationCommand}"
+                                ToolTip="Prints a ruler pattern (border, mm ticks, center cross) to measure size, scale, and offset"/>
+                        <TextBlock/>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Panel}" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Header}" Text="TEMPLATES"/>
+                    <TextBlock Style="{StaticResource Caption}" Text="DEFAULT TEMPLATE"/>
+                    <ComboBox ItemsSource="{Binding TemplateChoices}"
+                              SelectedValuePath="Name" SelectedValue="{Binding DefaultTemplateName}"
+                              ItemTemplate="{StaticResource TemplateItem}"
+                              ItemContainerStyle="{StaticResource TemplateComboItem}"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Panel}" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Header}" Text="LABEL CANVAS"/>
+                    <!-- The note that sat here is the tooltip of the three boxes (the user, 2026-12-01). -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource Caption}" Text="WIDTH (MM)"/>
+                        <TextBox Grid.Row="1" Grid.Column="0" Style="{StaticResource NumericBox}"
+                                 Text="{Binding LabelWidthMm, UpdateSourceTrigger=LostFocus}"
+                                 ToolTip="Printable label area. 22 × 22 mm fits the SlideMate AS slide; 24 mm clipped text. Up to 25.4 mm; saves when you leave the box or press Enter"/>
+                        <TextBlock Grid.Row="0" Grid.Column="2" Style="{StaticResource Caption}" Text="HEIGHT (MM)"/>
+                        <TextBox Grid.Row="1" Grid.Column="2" Style="{StaticResource NumericBox}"
+                                 Text="{Binding LabelHeightMm, UpdateSourceTrigger=LostFocus}"
+                                 ToolTip="Printable label area. 22 × 22 mm fits the SlideMate AS slide; 24 mm clipped text. Up to 25.4 mm; saves when you leave the box or press Enter"/>
+                        <TextBlock Grid.Row="0" Grid.Column="4" Style="{StaticResource Caption}" Text="DPI"/>
+                        <TextBox Grid.Row="1" Grid.Column="4" Style="{StaticResource NumericBox}"
+                                 Text="{Binding Dpi, UpdateSourceTrigger=LostFocus}"
+                                 ToolTip="72–1200; saves when you leave the box or press Enter"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

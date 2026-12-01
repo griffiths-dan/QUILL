@@ -1,0 +1,105 @@
+<UserControl x:Class="Quill.App.Views.PrintQueueView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Quill.App.Views">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Toolbar -->
+        <Border Grid.Row="0" Style="{StaticResource Panel}" Padding="12">
+            <!-- Left to right (2026-09-11): the SELECTION group (Select/Unselect toggle,
+                 Print Selected, Remove Selected), a divider, the WHOLE-QUEUE group
+                 (Print All, Clear), and the size spinner on the far right. Progress and
+                 results go to the window's status bar (2026-10-14). -->
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                    <Button Content="{Binding SelectToggleText}" Style="{StaticResource SecondaryButton}" MinWidth="110"
+                            Command="{Binding ToggleSelectAllCommand}"
+                            ToolTip="Select every queued slide (in queue order), or clear the selection once all are selected"/>
+                    <!-- Outlined since 2026-12-01: Print All is this screen's one maize button -->
+                    <Button Content="{Binding PrintSelectedText}" Style="{StaticResource SecondaryButton}" MinWidth="160" Margin="8,0,0,0"
+                            Command="{Binding PrintSelectedCommand}"
+                            ToolTip="Prints in the order you selected the slides"/>
+                    <Button Content="{Binding RemoveSelectedText}" Style="{StaticResource SecondaryButton}" MinWidth="160" Margin="8,0,0,0"
+                            Command="{Binding RemoveSelectedCommand}"
+                            ToolTip="Take the selected slides out of the queue without printing"/>
+                </StackPanel>
+                <Border DockPanel.Dock="Left" Width="1" Background="{StaticResource BorderBrush}" Margin="16,2"/>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                    <Button Content="{Binding PrintAllText}" MinWidth="130"
+                            Command="{Binding PrintAllCommand}"
+                            ToolTip="Ctrl+P — prints the whole queue in the order slides were added"/>
+                    <Button Content="Clear Print Queue" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0"
+                            Command="{Binding ClearQueueCommand}" ToolTip="Remove every slide from the queue (asks first)"/>
+                </StackPanel>
+                <!-- Thumbnail size: thumbnails per row, same control as the Layout tab (its own remembered value) -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0">
+                    <TextBlock Text="SIZE" FontSize="10" Foreground="{StaticResource MutedBrush}"
+                               VerticalAlignment="Center" Margin="0,0,6,0"
+                               ToolTip="Thumbnails per row — lower is larger"/>
+                    <TextBox Width="40" Style="{StaticResource NumericBox}"
+                             Text="{Binding PreviewPerRow, UpdateSourceTrigger=LostFocus}"
+                             ToolTip="Thumbnails per row (2–12) — lower is larger; applies when you leave the box"/>
+                    <StackPanel Margin="4,0,0,0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="▼" Style="{StaticResource SpinButton}" FontSize="10" Command="{Binding PerRowDownCommand}"/>
+                        <Button Content="▲" Style="{StaticResource SpinButton}" FontSize="10" Margin="4,0,0,0" Command="{Binding PerRowUpCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+                <TextBlock/>
+            </DockPanel>
+        </Border>
+
+        <!-- Queued slides -->
+        <Border Grid.Row="1" Style="{StaticResource Panel}" Padding="8" Margin="0,12,0,0">
+            <!-- An empty queue is just empty (the user, 2026-10-13: no sentence) -->
+            <Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Items}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="{Binding PreviewPerRow}"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <!-- Click / Ctrl+click toggles selection; Shift+click ranges -->
+                                <Border Cursor="Hand" ToolTip="{Binding FullText}"
+                                        MouseLeftButtonUp="Tile_MouseLeftButtonUp">
+                                    <Border.Style>
+                                        <Style TargetType="Border" BasedOn="{StaticResource Tile}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{StaticResource MaizeBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel>
+                                        <Image Source="{Binding Image}" Stretch="Uniform"
+                                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                                        <Grid Margin="0,4,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="24"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="24"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="⚠" Foreground="{StaticResource WarningBrush}"
+                                                       HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                       ToolTip="Text is wider than its box — it prints at full size and may crowd a neighboring field or the label edge"
+                                                       Visibility="{Binding Overflowed, Converter={x:Static views:Converters.BoolToVisibility}}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding CounterText}" Style="{StaticResource Mono}"
+                                                       FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

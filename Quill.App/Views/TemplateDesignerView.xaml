@@ -1,0 +1,297 @@
+<UserControl x:Class="Quill.App.Views.TemplateDesignerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Quill.App.ViewModels"
+             xmlns:views="clr-namespace:Quill.App.Views"
+             xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+             PreviewKeyDown="View_PreviewKeyDown">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <!-- The left panel absorbs the width beyond what the canvas panel needs
+                 (720 holds the label at the design height). MinWidth 556 keeps the
+                 property panel's four columns on screen: an Auto canvas column used to
+                 size itself from the window height and push the Y column off the edge
+                 at the minimum window size (UI review 2026-10-11). -->
+            <ColumnDefinition Width="*" MinWidth="556"/>
+            <ColumnDefinition Width="*" MaxWidth="720"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- LEFT: top box · fields list (fills) · property editor (bottom) -->
+        <Grid Grid.Row="0" Grid.Column="0" Margin="0,0,16,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- TOP BOX: fixed header — dropdown, name, and text buttons never move -->
+            <Border Grid.Row="0" Style="{StaticResource Panel}" Padding="12">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Header}" Text="TEMPLATE"/>
+
+                    <TextBlock Style="{StaticResource Caption}" Text="LOAD" Margin="0,0,0,2"/>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Delete" Style="{StaticResource DangerButton}"
+                                Margin="8,0,0,0" Command="{Binding DeleteCommand}"
+                                IsEnabled="{Binding HasLoadedTemplate}"
+                                ToolTip="Delete the loaded template (asks first)"/>
+                        <ComboBox ItemsSource="{Binding Templates}" SelectedItem="{Binding SelectedTemplate}"
+                                  ItemTemplate="{StaticResource TemplateItem}"
+                                  ItemContainerStyle="{StaticResource TemplateComboItem}"
+                                  ToolTip="Pick an existing template to edit"/>
+                    </DockPanel>
+
+                    <TextBlock Style="{StaticResource Caption}" Text="NAME"/>
+                    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="The template's name — change it and Save As to create a copy"/>
+
+                    <UniformGrid Columns="4" Margin="0,10,0,0">
+                        <Button Content="New" Style="{StaticResource SecondaryButton}" Margin="0,0,4,0"
+                                Command="{Binding NewCommand}" ToolTip="Start a blank template"/>
+                        <!-- Save is the one maize button in this row (review 2026-11-15) -->
+                        <Button Content="Save" Margin="4,0,4,0"
+                                Command="{Binding SaveCommand}"
+                                ToolTip="Save this template (overwrites the loaded one)"/>
+                        <Button Content="Save As" Style="{StaticResource SecondaryButton}" Margin="4,0,4,0"
+                                Command="{Binding SaveAsCommand}"
+                                ToolTip="Save a copy under the name in the Name box"/>
+                        <Button Content="Cancel" Style="{StaticResource SecondaryButton}" Margin="4,0,0,0"
+                                Command="{Binding CancelCommand}" IsEnabled="{Binding IsDirty}"
+                                ToolTip="Discard unsaved edits"/>
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+
+            <!-- FIELDS: Add row + list, filling all remaining height -->
+            <Border Grid.Row="1" Style="{StaticResource Panel}" Padding="12" Margin="0,12,0,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Style="{StaticResource Header}" Text="FIELDS"/>
+                    <DockPanel Grid.Row="1">
+                        <!-- Outlined since 2026-12-01: Save is this screen's one maize button -->
+                        <Button DockPanel.Dock="Left" Content="Add" Style="{StaticResource SecondaryButton}" MinWidth="72" Command="{Binding AddCommand}"/>
+                        <ComboBox Margin="8,0,0,0" ItemsSource="{Binding AddChoices}"
+                                  SelectedIndex="{Binding AddIndex}"/>
+                    </DockPanel>
+                    <!-- Multi-select: Ctrl+click adds/removes, Shift+click selects a range;
+                         the clicks are handled in code-behind so the canvas and the list
+                         share one set of rules. IsSelected mirrors the field's flag. -->
+                    <ListBox Grid.Row="3" Margin="0,10,0,0"
+                             ItemsSource="{Binding Fields}" SelectionMode="Multiple"
+                             HorizontalContentAlignment="Stretch"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             PreviewMouseLeftButtonDown="Fields_PreviewMouseLeftButtonDown"
+                             PreviewMouseRightButtonDown="Fields_PreviewMouseRightButtonDown"
+                             KeyDown="Fields_KeyDown">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource SpinButton}"
+                                            Width="26" Height="26" ToolTip="Remove"
+                                            Command="{Binding DataContext.RemoveFieldCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"/>
+                                    <!-- Bound to the row's Foreground so the selected field's name goes maize -->
+                                    <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"
+                                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+
+            <!-- PROPERTIES: always present, fixed size; disabled until a field is selected -->
+            <Border Grid.Row="2" Style="{StaticResource Panel}" Padding="12" Margin="0,12,0,0"
+                    MinHeight="210" IsEnabled="{Binding HasFieldSelection}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Header}" Margin="0,0,0,6"
+                               Text="{Binding SelectionTitle}"
+                               ToolTip="With several fields selected, font, size, style, justify and the nudge arrows apply to all of them; the other boxes edit the last-selected field"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource Caption}" Text="JUSTIFY" Margin="0,0,0,2"/>
+                        <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal">
+                            <!-- One arrow family (◀ ▶ ▲ ▼ at 10 px) on every stepper and nudge in the app
+                                 (review 2026-11-15): three styles sat in this one row before. -->
+                            <Button Content="◀" Style="{StaticResource SpinButton}" FontSize="10" ToolTip="Left"
+                                    Background="{Binding SelectedField.IsLeft, Converter={x:Static views:Converters.ActiveToggleBrush}}"
+                                    Command="{Binding JustifyLeftCommand}"/>
+                            <Button Content="◆" Style="{StaticResource SpinButton}" Margin="4,0,0,0" ToolTip="Center"
+                                    Background="{Binding SelectedField.IsCenter, Converter={x:Static views:Converters.ActiveToggleBrush}}"
+                                    Command="{Binding JustifyCenterCommand}"/>
+                            <Button Content="▶" Style="{StaticResource SpinButton}" FontSize="10" Margin="4,0,0,0" ToolTip="Right"
+                                    Background="{Binding SelectedField.IsRight, Converter={x:Static views:Converters.ActiveToggleBrush}}"
+                                    Command="{Binding JustifyRightCommand}"/>
+                        </StackPanel>
+
+                        <TextBlock Grid.Row="0" Grid.Column="2" Style="{StaticResource Caption}" Text="WIDTH (CHARS)" Margin="0,0,0,2"/>
+                        <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal">
+                            <TextBox Width="44" Style="{StaticResource NumericBox}"
+                                     Text="{Binding EditWidthChars, UpdateSourceTrigger=LostFocus, TargetNullValue={x:Static sys:String.Empty}}"
+                                     ToolTip="Applies when you leave the box; limited to what fits on the label"/>
+                            <Button Content="◀" Style="{StaticResource SpinButton}" Margin="4,0,0,0" FontSize="10"
+                                    ToolTip="Narrower by one character" Command="{Binding WidthDownCommand}"/>
+                            <Button Content="▶" Style="{StaticResource SpinButton}" Margin="4,0,0,0" FontSize="10"
+                                    ToolTip="Wider by one character" Command="{Binding WidthUpCommand}"/>
+                        </StackPanel>
+
+                        <TextBlock Grid.Row="0" Grid.Column="4" Style="{StaticResource Caption}" Text="X POSITION (PT)" Margin="0,0,0,2"/>
+                        <StackPanel Grid.Row="1" Grid.Column="4" Orientation="Horizontal">
+                            <TextBox Width="70" Style="{StaticResource NumericBox}"
+                                     Text="{Binding EditX, UpdateSourceTrigger=LostFocus, StringFormat=0.##, TargetNullValue={x:Static sys:String.Empty}}"
+                                     ToolTip="Applies when you leave the box; kept inside the printable area"/>
+                            <Button Content="◀" Style="{StaticResource SpinButton}" Margin="4,0,0,0" FontSize="10"
+                                    Command="{Binding NudgeLeftCommand}"/>
+                            <Button Content="▶" Style="{StaticResource SpinButton}" Margin="4,0,0,0" FontSize="10"
+                                    Command="{Binding NudgeRightCommand}"/>
+                        </StackPanel>
+
+                        <TextBlock Grid.Row="0" Grid.Column="6" Style="{StaticResource Caption}" Text="Y POSITION (PT)" Margin="0,0,0,2"/>
+                        <StackPanel Grid.Row="1" Grid.Column="6" Orientation="Horizontal">
+                            <TextBox Width="70" Style="{StaticResource NumericBox}"
+                                     Text="{Binding EditY, UpdateSourceTrigger=LostFocus, StringFormat=0.##, TargetNullValue={x:Static sys:String.Empty}}"
+                                     ToolTip="Applies when you leave the box; kept inside the printable area"/>
+                            <Button Content="▲" Style="{StaticResource SpinButton}" Margin="4,0,0,0" FontSize="10"
+                                    Command="{Binding NudgeUpCommand}"/>
+                            <Button Content="▼" Style="{StaticResource SpinButton}" Margin="4,0,0,0" FontSize="10"
+                                    Command="{Binding NudgeDownCommand}"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Typography row: per-field font, size, style -->
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource Caption}" Text="FONT" Margin="0,0,0,2"/>
+                        <ComboBox Grid.Row="1" Grid.Column="0"
+                                  ItemsSource="{x:Static vm:TemplateDesignerViewModel.FontFamilies}"
+                                  SelectedItem="{Binding SelectedField.FontFamily}"/>
+                        <TextBlock Grid.Row="0" Grid.Column="2" Style="{StaticResource Caption}" Text="SIZE (PT)" Margin="0,0,0,2"/>
+                        <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal">
+                            <TextBox Width="48" Style="{StaticResource NumericBox}"
+                                     Text="{Binding SelectedField.FontSize, UpdateSourceTrigger=LostFocus, StringFormat=0.##}"
+                                     ToolTip="6–24 pt; a typed value applies when you leave the box"/>
+                            <StackPanel Margin="4,0,0,0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="▼" Style="{StaticResource SpinButton}" FontSize="10" Command="{Binding FontSizeDownCommand}"/>
+                                <Button Content="▲" Style="{StaticResource SpinButton}" FontSize="10" Margin="4,0,0,0" Command="{Binding FontSizeUpCommand}"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <TextBlock Grid.Row="0" Grid.Column="4" Style="{StaticResource Caption}" Text="STYLE" Margin="0,0,0,2"/>
+                        <ComboBox Grid.Row="1" Grid.Column="4" MinWidth="110"
+                                  ItemsSource="{Binding SelectedField.AvailableStyles}"
+                                  SelectedItem="{Binding SelectedField.FontStyleName}"/>
+                    </Grid>
+
+                    <!-- Bottom row is always present so the panel never changes size.
+                         Custom fields split it: FIELD NAME (the Layout caption) on the
+                         left, DEFAULT TEXT on the right (decision 2026-09-11). -->
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource Caption}" Text="FIELD NAME" Margin="0,0,16,2"
+                                   Visibility="{Binding SelectedField.IsLiteral, Converter={x:Static views:Converters.BoolToVisibility}, FallbackValue=Collapsed}"/>
+                        <TextBox Grid.Row="1" Grid.Column="0" Width="150" Margin="0,0,16,0"
+                                 Text="{Binding SelectedField.CustomName, UpdateSourceTrigger=PropertyChanged}"
+                                 Visibility="{Binding SelectedField.IsLiteral, Converter={x:Static views:Converters.BoolToVisibility}, FallbackValue=Collapsed}"
+                                 ToolTip="Shown above this field's input on the Layout tab, so the user knows what to enter."/>
+                        <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource Caption}" Text="DEFAULT TEXT" Margin="0,0,0,2"/>
+                        <TextBox Grid.Row="1" Grid.Column="1"
+                                 Text="{Binding SelectedField.DefaultText, UpdateSourceTrigger=PropertyChanged}"
+                                 IsEnabled="{Binding SelectedField.IsDateField, Converter={x:Static views:Converters.InverseBool}, FallbackValue=True}"
+                                 ToolTip="Shown in this box on the canvas and prefilled in the field's input on the Layout tab, where it can be changed per batch. Date boxes always show their format — the date itself is entered on Layout."/>
+                        <TextBlock Grid.Row="0" Grid.Column="3" Style="{StaticResource Caption}" Text="DATE FORMAT" Margin="0,0,0,2"
+                                   Visibility="{Binding SelectedField.IsDateField, Converter={x:Static views:Converters.BoolToVisibility}, FallbackValue=Collapsed}"/>
+                        <ComboBox Grid.Row="1" Grid.Column="3" MinWidth="130"
+                                  ItemsSource="{x:Static vm:TemplateDesignerViewModel.DateFormats}"
+                                  SelectedItem="{Binding SelectedField.DateFormat}"
+                                  Visibility="{Binding SelectedField.IsDateField, Converter={x:Static views:Converters.BoolToVisibility}, FallbackValue=Collapsed}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Converter={x:Static views:Converters.Uppercase}}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- RIGHT: the template canvas + grid bar -->
+        <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource Panel}" Padding="8">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <views:LabelCanvasControl Grid.Row="0"/>
+                <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+                    <!-- Undo / redo (the user, 2026-11-15): arrows, not words, under the canvas left of GRID -->
+                    <Button Content="↶" Style="{StaticResource SpinButton}" Width="36" Height="30" FontSize="22"
+                            FontFamily="Segoe UI Symbol" Command="{Binding UndoCommand}" ToolTip="Undo (Ctrl+Z)"/>
+                    <Button Content="↷" Style="{StaticResource SpinButton}" Width="36" Height="30" FontSize="22"
+                            FontFamily="Segoe UI Symbol"
+                            Margin="4,0,24,0" Command="{Binding RedoCommand}" ToolTip="Redo (Ctrl+Y)"/>
+                    <TextBlock Text="GRID" FontSize="10" Foreground="{StaticResource MutedBrush}"
+                               VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBox Width="40" Style="{StaticResource NumericBox}"
+                             Text="{Binding GridSizePt, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Grid size in points, 0–10; 0 = no grid"/>
+                    <StackPanel Margin="4,0,0,0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="▼" Style="{StaticResource SpinButton}" FontSize="10" Command="{Binding GridSizeDownCommand}"/>
+                        <Button Content="▲" Style="{StaticResource SpinButton}" FontSize="10" Margin="4,0,0,0" Command="{Binding GridSizeUpCommand}"/>
+                    </StackPanel>
+                    <ToggleButton Content="Snap to Grid" Style="{StaticResource ToggleChip}" Margin="20,0,0,0"
+                                  VerticalAlignment="Center" IsChecked="{Binding SnapOn}"
+                                  ToolTip="Affects new moves only — fields already placed never shift"/>
+                    <ToggleButton Content="Guides" Style="{StaticResource ToggleChip}" Margin="8,0,0,0"
+                                  VerticalAlignment="Center" IsChecked="{Binding GuidesOn}"
+                                  ToolTip="While dragging, fields snap to and show a line at the edges and centers of other fields and of the printable area. Hold Alt while dragging to ignore the guides for that move."/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
